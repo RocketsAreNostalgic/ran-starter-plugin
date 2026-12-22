@@ -2,7 +2,7 @@
 /**
  * An example FeatureController using the current ran/plugin-lib Features API.
  *
- * @author bnjmnrsh <bnjmnrsh@gmail.com>
+ * @author bnjmnrsh <hello@rocketsarenostalgic.com>
  * @package  RanPlugin
  */
 
