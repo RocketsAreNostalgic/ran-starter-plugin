@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/RocketsAreNostalgic/ran-starter-plugin/compare/v0.1.3...v0.1.4) (2026-12-22)
+
+
+### Miscellaneous Chores
+
+* use the project email address in author fields ([#39](https://github.com/RocketsAreNostalgic/ran-starter-plugin/issues/39)) ([669e22e](https://github.com/RocketsAreNostalgic/ran-starter-plugin/commit/669e22e88a4759d058653be6970e53ed06706dcc))
+
 ## [0.1.3](https://github.com/RocketsAreNostalgic/ran-starter-plugin/compare/v0.1.2...v0.1.3) (2026-10-09)
 
 
