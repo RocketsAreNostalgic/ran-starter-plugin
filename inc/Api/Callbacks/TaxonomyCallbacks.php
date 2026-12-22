@@ -39,8 +39,10 @@ class TaxonomyCallbacks {
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
 		if ( isset( $_POST['remove'] ) ) {
-			$remove_key = sanitize_text_field( wp_unslash( $_POST['remove'] ) );
-			unset( $output[ $remove_key ] );
+			if ( is_string( $_POST['remove'] ) ) {
+				$remove_key = sanitize_text_field( stripslashes( $_POST['remove'] ) );
+				unset( $output[ $remove_key ] );
+			}
 
 			return $output;
 		}
@@ -67,10 +69,10 @@ class TaxonomyCallbacks {
 		$value       = '';
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		if ( isset( $_POST['edit_taxonomy'] ) ) {
+		if ( isset( $_POST['edit_taxonomy'] ) && is_string( $_POST['edit_taxonomy'] ) ) {
 			$input         = get_option( $option_name, array() );
 			$input         = is_array( $input ) ? $input : array();
-			$edit_taxonomy = sanitize_text_field( wp_unslash( $_POST['edit_taxonomy'] ) );
+			$edit_taxonomy = sanitize_text_field( stripslashes( $_POST['edit_taxonomy'] ) );
 			$value         = $input[ $edit_taxonomy ][ $name ] ?? '';
 		}
 		// phpcs:enable
@@ -91,10 +93,10 @@ class TaxonomyCallbacks {
 		$checked     = false;
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		if ( isset( $_POST['edit_taxonomy'] ) ) {
+		if ( isset( $_POST['edit_taxonomy'] ) && is_string( $_POST['edit_taxonomy'] ) ) {
 			$checkbox      = get_option( $option_name, array() );
 			$checkbox      = is_array( $checkbox ) ? $checkbox : array();
-			$edit_taxonomy = sanitize_text_field( wp_unslash( $_POST['edit_taxonomy'] ) );
+			$edit_taxonomy = sanitize_text_field( stripslashes( $_POST['edit_taxonomy'] ) );
 			$checked       = isset( $checkbox[ $edit_taxonomy ][ $name ] );
 		}
 		// phpcs:enable
@@ -117,10 +119,10 @@ class TaxonomyCallbacks {
 		$edit_taxonomy = '';
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		if ( isset( $_POST['edit_taxonomy'] ) ) {
+		if ( isset( $_POST['edit_taxonomy'] ) && is_string( $_POST['edit_taxonomy'] ) ) {
 			$stored        = get_option( $option_name, array() );
 			$checkbox      = is_array( $stored ) ? $stored : array();
-			$edit_taxonomy = sanitize_text_field( wp_unslash( $_POST['edit_taxonomy'] ) );
+			$edit_taxonomy = sanitize_text_field( stripslashes( $_POST['edit_taxonomy'] ) );
 		}
 		// phpcs:enable
 
