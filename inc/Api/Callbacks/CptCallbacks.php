@@ -40,8 +40,10 @@ class CptCallbacks {
 
 		//phpcs:disable WordPress.Security.NonceVerification.Missing
 		if ( isset( $_POST['remove'] ) ) {
-			$remove_key = sanitize_text_field( wp_unslash( $_POST['remove'] ) );
-			unset( $output[ $remove_key ] );
+			if ( is_string( $_POST['remove'] ) ) {
+				$remove_key = sanitize_text_field( stripslashes( $_POST['remove'] ) );
+				unset( $output[ $remove_key ] );
+			}
 			return $output;
 		}
 		//phpcs:enable
@@ -75,9 +77,9 @@ class CptCallbacks {
 		$option_name = $args['option_name'];
 		$value       = '';
 		//phpcs:disable WordPress.Security.NonceVerification.Missing
-		if ( isset( $_POST['edit_post'] ) ) {
+		if ( isset( $_POST['edit_post'] ) && is_string( $_POST['edit_post'] ) ) {
 			$input     = get_option( $option_name );
-			$edit_post = sanitize_text_field( wp_unslash( $_POST['edit_post'] ) );
+			$edit_post = sanitize_text_field( stripslashes( $_POST['edit_post'] ) );
 			$value     = isset( $input[ $edit_post ][ $name ] ) ? $input[ $edit_post ][ $name ] : '';
 		}
 		//phpcs:enable
@@ -98,9 +100,9 @@ class CptCallbacks {
 		$option_name = $args['option_name'];
 		$checked     = false;
 		//phpcs:disable WordPress.Security.NonceVerification.Missing
-		if ( isset( $_POST['edit_post'] ) ) {
+		if ( isset( $_POST['edit_post'] ) && is_string( $_POST['edit_post'] ) ) {
 			$checkbox  = get_option( $option_name );
-			$edit_post = sanitize_text_field( wp_unslash( $_POST['edit_post'] ) );
+			$edit_post = sanitize_text_field( stripslashes( $_POST['edit_post'] ) );
 			$checked = isset( $checkbox[ $edit_post ][ $name ] ) ?: false; //phpcs:ignore
 		}
 		// phpcs:enable

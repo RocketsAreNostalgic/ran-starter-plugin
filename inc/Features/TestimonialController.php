@@ -66,9 +66,9 @@ class TestimonialController extends BaseController implements ControllerInterfac
 			$this->return_json( 'error' );
 		}
 
-		$name    = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
-		$email   = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
-		$message = isset( $_POST['message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) : '';
+		$name    = isset( $_POST['name'] ) && is_string( $_POST['name'] ) ? sanitize_text_field( stripslashes( $_POST['name'] ) ) : '';
+		$email   = isset( $_POST['email'] ) && is_string( $_POST['email'] ) ? sanitize_email( stripslashes( $_POST['email'] ) ) : '';
+		$message = isset( $_POST['message'] ) && is_string( $_POST['message'] ) ? sanitize_textarea_field( stripslashes( $_POST['message'] ) ) : '';
 
 		$data = array(
 			'name'     => $name,
@@ -239,11 +239,11 @@ class TestimonialController extends BaseController implements ControllerInterfac
 	 * @param int $post_id Post ID supplied by the save_post action.
 	 */
 	public function save_meta_box( int $post_id ): void {
-		if ( ! isset( $_POST['ran_testimonial_nonce'] ) ) {
+		if ( ! isset( $_POST['ran_testimonial_nonce'] ) || ! is_string( $_POST['ran_testimonial_nonce'] ) ) {
 			return;
 		}
 
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ran_testimonial_nonce'] ) ), 'ran_testimonial' ) ) {
+		if ( ! wp_verify_nonce( sanitize_text_field( stripslashes( $_POST['ran_testimonial_nonce'] ) ), 'ran_testimonial' ) ) {
 			return;
 		}
 
@@ -256,8 +256,8 @@ class TestimonialController extends BaseController implements ControllerInterfac
 		}
 
 		$data = array(
-			'name'     => isset( $_POST['ran_testimonial_author'] ) ? sanitize_text_field( wp_unslash( $_POST['ran_testimonial_author'] ) ) : '',
-			'email'    => isset( $_POST['ran_testimonial_email'] ) ? sanitize_email( wp_unslash( $_POST['ran_testimonial_email'] ) ) : '',
+			'name'     => isset( $_POST['ran_testimonial_author'] ) && is_string( $_POST['ran_testimonial_author'] ) ? sanitize_text_field( stripslashes( $_POST['ran_testimonial_author'] ) ) : '',
+			'email'    => isset( $_POST['ran_testimonial_email'] ) && is_string( $_POST['ran_testimonial_email'] ) ? sanitize_email( stripslashes( $_POST['ran_testimonial_email'] ) ) : '',
 			'approved' => isset( $_POST['ran_testimonial_approved'] ) ? 1 : 0,
 			'featured' => isset( $_POST['ran_testimonial_featured'] ) ? 1 : 0,
 		);
