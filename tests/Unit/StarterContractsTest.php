@@ -63,6 +63,36 @@ class StarterContractsTest extends WP_Mock\Tools\TestCase {
 			WP_Mock::setUp();
 		}
 	}
+	/**
+	 * A field posted as an array is saved as empty text, not passed to the text sanitizers.
+	 *
+	 * @backupGlobals enabled
+	 */
+	public function test_testimonial_meta_box_treats_array_fields_as_empty(): void {
+		$_POST = array(
+			'ran_testimonial_nonce'  => 'nonce',
+			'ran_testimonial_author' => array( 'Ada' ),
+			'ran_testimonial_email'  => array( 'ada@example.com' ),
+		);
+		WP_Mock::userFunction( 'wp_unslash' )->andReturnUsing( static fn ( mixed $value ): mixed => $value );
+		WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing( static fn ( string $value ): string => $value );
+		WP_Mock::userFunction( 'sanitize_email' )->andReturnUsing( static fn ( string $value ): string => $value );
+		WP_Mock::userFunction( 'wp_verify_nonce' )->andReturn( 1 );
+		WP_Mock::userFunction( 'current_user_can' )->andReturn( true );
+		WP_Mock::userFunction( 'update_post_meta' )->once()->with(
+			7,
+			'_ran_testimonial_key',
+			array(
+				'name'     => '',
+				'email'    => '',
+				'approved' => 0,
+				'featured' => 0,
+			)
+		);
+
+		( new \ReflectionClass( TestimonialController::class ) )->newInstanceWithoutConstructor()->save_meta_box( 7 );
+		$this->assertConditionsMet();
+	}
 	/** Plain visible properties and Traversable subclasses retain their original iteration. */
 	public function test_manager_preserves_plain_and_traversable_iteration(): void {
 		$plain    = new class() extends ManagerCallbacks { /**
