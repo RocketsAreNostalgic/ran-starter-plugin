@@ -11,16 +11,15 @@ namespace Ran\StarterPlugin\Features\Pages;
 
 use Ran\StarterPlugin\Api\Callbacks\AdminCallbacks;
 use Ran\StarterPlugin\Api\Callbacks\ManagerCallbacks;
+use Ran\StarterPlugin\Base\FeatureControllerAbstract;
 use Ran\StarterPlugin\Base\SettingsApi;
-use Ran\PluginLib\FeaturesAPI\FeatureControllerAbstract;
-use Ran\PluginLib\FeaturesAPI\RegistrableFeatureInterface;
 
 /**
  * Create plugin dashboard.
  *
- * @package  RanPlugin
+ * @package RanStarterPlugin
  */
-class Dashboard extends FeatureControllerAbstract implements RegistrableFeatureInterface {
+class Dashboard extends FeatureControllerAbstract {
 	/**
 	 * Instance of our Settings API (WIP).
 	 *
@@ -119,26 +118,6 @@ class Dashboard extends FeatureControllerAbstract implements RegistrableFeatureI
 	 * Set the dashboard fields for the plugin.
 	 */
 	public function set_dashboard_fields(): void {
-		$args = array();
-
-		// TODO: Migrating to Plugin features object.
-		// phpcs:disable
-		// foreach ( $this->feature_managers as $key => $value ) {
-		// $args[] = array(
-		// 'id' => $key,
-		// 'title' => $value,
-		// 'callback' => array( $this->callbacks_mngr, 'checkbox_field' ),
-		// 'page' => 'ran_plugin',
-		// 'section' => 'ran_admin_index',
-		// 'args' => array(
-		// 'option_name' => 'ran_plugin',
-		// 'label_for' => $key,
-		// 'class' => 'ui-toggle',
-		// ),
-		// );
-		// }
-		// phpcs:enable
-
-		$this->settings->set_fields( $args );
+		$this->settings->set_fields( array() );
 	}
 }

@@ -1,9 +1,9 @@
 # Pre-release checklist
 
 Use this for a derived plugin that has completed the one-time WordPress.org
-publication enablement in [RELEASE.md](RELEASE.md). The starter itself is
-private and does not satisfy these checks until the product-specific items are
-implemented.
+publication enablement in [RELEASE.md](RELEASE.md). The starter itself is not a
+WordPress.org product and does not satisfy these checks until the
+product-specific items are implemented.
 
 ## Product and directory readiness
 

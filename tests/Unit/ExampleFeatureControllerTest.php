@@ -9,7 +9,7 @@ declare(strict_types = 1);
 
 namespace Ran\Tests\Unit;
 
-use Ran\PluginLib\Config\ConfigInterface;
+use Ran\StarterPlugin\Base\ConfigInterface;
 use Ran\StarterPlugin\Features\ExampleFeatureController;
 use WP_Mock;
 

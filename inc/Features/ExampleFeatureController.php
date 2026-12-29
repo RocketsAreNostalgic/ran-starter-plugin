@@ -1,9 +1,8 @@
 <?php
 /**
- * An example FeatureController using the current ran/plugin-lib Features API.
+ * An example feature controller using the starter's base feature contract.
  *
- * @author bnjmnrsh <hello@rocketsarenostalgic.com>
- * @package  RanPlugin
+ * @package RanStarterPlugin
  */
 
 declare(strict_types = 1);
@@ -11,14 +10,13 @@ declare(strict_types = 1);
 namespace Ran\StarterPlugin\Features;
 
 use Ran\StarterPlugin\Api\Callbacks\AdminCallbacks;
+use Ran\StarterPlugin\Base\FeatureControllerAbstract;
 use Ran\StarterPlugin\Base\SettingsApi;
-use Ran\PluginLib\FeaturesAPI\FeatureControllerAbstract;
-use Ran\PluginLib\FeaturesAPI\RegistrableFeatureInterface;
 
 /**
  * An example feature controller.
  */
-class ExampleFeatureController extends FeatureControllerAbstract implements RegistrableFeatureInterface {
+class ExampleFeatureController extends FeatureControllerAbstract {
 	/**
 	 * Admin callbacks.
 	 *

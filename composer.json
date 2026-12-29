@@ -11,10 +11,6 @@
 	"repositories": [
 		{
 			"type": "vcs",
-			"url": "https://github.com/RocketsAreNostalgic/ran-plugin-library.git"
-		},
-		{
-			"type": "vcs",
 			"url": "https://github.com/RocketsAreNostalgic/ran-coding-standards.git"
 		}
 	],
@@ -26,8 +22,7 @@
 	"prefer-stable": true,
 	"autoload": {
 		"psr-4": {
-			"Ran\\StarterPlugin\\": "inc/",
-			"Ran\\PluginLib\\": "vendor/ran/plugin-lib/inc/"
+			"Ran\\StarterPlugin\\": "inc/"
 		}
 	},
 	"autoload-dev": {
@@ -36,9 +31,7 @@
 		}
 	},
 	"require": {
-		"php": ">=8.4 <8.6",
-		"psr/log": "^3.0",
-		"ran/plugin-lib": "dev-main"
+		"php": ">=8.4 <8.6"
 	},
 	"require-dev": {
 		"ran/coding-standards": "^1.0",

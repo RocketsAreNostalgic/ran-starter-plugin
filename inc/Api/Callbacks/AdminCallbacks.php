@@ -9,8 +9,8 @@ declare(strict_types = 1);
 
 namespace Ran\StarterPlugin\Api\Callbacks;
 
-use Ran\PluginLib\Config\ConfigInterface;
 use Ran\StarterPlugin\Base\Config;
+use Ran\StarterPlugin\Base\ConfigInterface;
 
 /**
  * A class containing all of our callbacks for the admin area.

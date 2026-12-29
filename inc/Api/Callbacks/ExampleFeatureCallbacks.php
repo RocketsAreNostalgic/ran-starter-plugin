@@ -9,7 +9,7 @@ declare(strict_types = 1);
 
 namespace Ran\StarterPlugin\Api\Callbacks;
 
-use Ran\PluginLib\Config\ConfigInterface;
+use Ran\StarterPlugin\Base\ConfigInterface;
 
 /**
  * Example Feature Callback Class
