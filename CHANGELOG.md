@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/RocketsAreNostalgic/ran-starter-plugin/compare/v0.1.3...v0.2.0) (2026-12-29)
+
+
+### Features
+
+* **release:** publish Booster-compatible .zip release assets ([#50](https://github.com/RocketsAreNostalgic/ran-starter-plugin/issues/50)) ([0b9f844](https://github.com/RocketsAreNostalgic/ran-starter-plugin/commit/0b9f84420da273bb6f30a91931e859f4c6370d82)), closes [#49](https://github.com/RocketsAreNostalgic/ran-starter-plugin/issues/49)
+
+
+### Miscellaneous Chores
+
+* use the project email address in author fields ([#39](https://github.com/RocketsAreNostalgic/ran-starter-plugin/issues/39)) ([669e22e](https://github.com/RocketsAreNostalgic/ran-starter-plugin/commit/669e22e88a4759d058653be6970e53ed06706dcc))
+
 ## [0.1.3](https://github.com/RocketsAreNostalgic/ran-starter-plugin/compare/v0.1.2...v0.1.3) (2026-10-09)
 
 
