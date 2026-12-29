@@ -1,39 +1,26 @@
 <?php
 /**
- * RAN Starter Plugin: Deactivate
+ * RAN Starter Plugin: Activate
  *
- * @package  RanPlugin
+ * @package RanStarterPlugin
  */
 
 declare(strict_types = 1);
 
 namespace Ran\StarterPlugin\Base;
 
-use Ran\PluginLib\ActivationInterface;
-use Ran\PluginLib\Config\ConfigInterface;
 /**
- * Activation class that establishes the
- *
- * @param  ConfigInterface $plugin the current config instance.
- * @param  mixed ...$args mixed array of arguments.
- *
- * @package  RanPlugin
+ * Handles plugin activation tasks.
  */
-class Activate implements ActivationInterface {
+class Activate {
 	/**
 	 * Static activation method called by WordPress register_activation_hook when the plugin is activated.
-	 * This must be called as a static method, ideally in the plugin root file.
 	 *
-	 * @param  ConfigInterface $config An instance of the Config class.
-	 * @param  mixed           ...$args Any required arguments.
-	 *
-	 * @throws \InvalidArgumentException If $config is not a Config instance.
+	 * @param ConfigInterface $config An instance of the plugin configuration.
 	 */
-	public static function activate( ConfigInterface $config, mixed ...$args ): void {
-
+	public static function activate( ConfigInterface $config ): void {
 		$plugin_data = $config->get_config();
-
-		$option_data = array( 'Version' => $plugin_data['Version'] );
+		$option_data = array( 'Version' => (string) ( $plugin_data['Version'] ?? '' ) );
 		$option_name = $config->get_options_key();
 
 		flush_rewrite_rules();

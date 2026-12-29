@@ -292,6 +292,7 @@ jobs:
                   wp plugin install "$GITHUB_WORKSPACE/build/promotion/ran-starter-plugin-${RAN_VERSION}.zip" --path=build/wordpress --activate
                   wp plugin is-active ran-starter-plugin --path=build/wordpress
                   test "$(wp plugin get ran-starter-plugin --field=version --path=build/wordpress)" = "$RAN_VERSION"
+                  test "$(wp option get ran-starter-plugin --format=json --path=build/wordpress | jq -er '.Version')" = "$RAN_VERSION"
 
     quality:
         name: quality

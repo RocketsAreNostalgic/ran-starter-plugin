@@ -9,12 +9,10 @@ declare(strict_types = 1);
 
 namespace Ran\StarterPlugin\Base;
 
-use Ran\PluginLib\FeaturesAPI\RegistrableFeatureInterface;
-
 /**
  * Settings API adds custom settings pages and fields to WordPress admin.
  */
-class SettingsApi implements RegistrableFeatureInterface {
+class SettingsApi {
 
 	/**
 	 * Array of top level pages.

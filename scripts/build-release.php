@@ -7,7 +7,7 @@
  * @package RanStarterPlugin
  */
 
-// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec, WordPress.WP.AlternativeFunctions.unlink_unlink -- This standalone CLI archive tool runs without WordPress or WP_Filesystem.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.WP.AlternativeFunctions.unlink_unlink -- This standalone CLI archive tool runs without WordPress or WP_Filesystem.
 
 declare(strict_types = 1);
 
@@ -184,7 +184,7 @@ function ran_starter_plugin_release_validate_archive( string $archive_path, stri
 		ran_starter_plugin_release_fail( 'Could not validate the release ZIP.' );
 	}
 	$root = RAN_STARTER_PLUGIN_RELEASE_SLUG . '/';
-	foreach ( array( 'LICENSE', 'index.php', 'ran-starter-plugin.php', 'uninstall.php', 'inc/Base/Bootstrap.php', 'assets/dist/admin/js/admin.min.js', 'vendor/autoload.php', 'vendor/psr/log/src/LoggerInterface.php', 'vendor/ran/plugin-lib/inc/BootstrapInterface.php' ) as $required ) {
+	foreach ( array( 'LICENSE', 'index.php', 'ran-starter-plugin.php', 'uninstall.php', 'inc/Base/Bootstrap.php', 'inc/Base/Config.php', 'inc/Base/ConfigInterface.php', 'assets/dist/admin/js/admin.min.js' ) as $required ) {
 		if ( false === $archive->locateName( $root . $required ) ) {
 			$archive->close();
 			ran_starter_plugin_release_fail( 'Archive is missing required runtime file: ' . $required );
@@ -210,7 +210,7 @@ function ran_starter_plugin_release_validate_archive( string $archive_path, stri
 			! str_starts_with( $name, $root )
 			|| str_contains( $name, '../' )
 			|| str_ends_with( $name, '/..' )
-			|| preg_match( '#^' . preg_quote( $root, '#' ) . '(?:node_modules|tests|\\.git|\\.github|scripts)/|^' . preg_quote( $root, '#' ) . 'vendor/bin/|^' . preg_quote( $root, '#' ) . 'composer\\.(?:json|lock)$#', $name )
+			|| preg_match( '#^' . preg_quote( $root, '#' ) . '(?:vendor|node_modules|tests|\\.git|\\.github|scripts)/|^' . preg_quote( $root, '#' ) . 'composer\\.(?:json|lock)$#', $name )
 		) {
 			$archive->close();
 			ran_starter_plugin_release_fail( 'Archive contains an invalid development path: ' . $name );
@@ -254,12 +254,6 @@ try {
 			ran_starter_plugin_release_copy( $root . '/' . $entry, $staging_root . '/' . $entry );
 		}
 	}
-	exec( 'cd ' . escapeshellarg( $staging_root ) . ' && composer install --no-dev --no-interaction --prefer-dist --no-scripts --optimize-autoloader', $composer_output, $composer_status );
-	if ( 0 !== $composer_status ) {
-		ran_starter_plugin_release_fail( 'Could not install production Composer dependencies for the release archive.' );
-	}
-	unlink( $staging_root . '/composer.json' );
-	unlink( $staging_root . '/composer.lock' );
 	ran_starter_plugin_release_normalize_times( $staging_root );
 	$archive_path = $output ?: ( $check ? $staging . '/' . RAN_STARTER_PLUGIN_RELEASE_SLUG . '-' . $version . '.zip' : $root . '/dist/' . RAN_STARTER_PLUGIN_RELEASE_SLUG . '-' . $version . '.zip' );
 	if ( ! is_dir( dirname( $archive_path ) ) && ! mkdir( dirname( $archive_path ), 0755, true ) && ! is_dir( dirname( $archive_path ) ) ) {

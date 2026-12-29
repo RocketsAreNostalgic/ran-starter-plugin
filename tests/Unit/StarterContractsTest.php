@@ -8,17 +8,19 @@
 declare(strict_types = 1);
 namespace Ran\Tests\Unit;
 
-use Ran\PluginLib\Config\ConfigInterface;
 use Ran\StarterPlugin\Api\Callbacks\AdminCallbacks;
 use Ran\StarterPlugin\Api\Callbacks\CptCallbacks;
 use Ran\StarterPlugin\Api\Callbacks\ExampleFeatureCallbacks;
 use Ran\StarterPlugin\Api\Callbacks\ManagerCallbacks;
 use Ran\StarterPlugin\Api\Callbacks\TestimonialCallbacks;
-use Ran\StarterPlugin\Base\SettingsApi;
 use Ran\StarterPlugin\Base\Activate;
 use Ran\StarterPlugin\Base\Bootstrap;
 use Ran\StarterPlugin\Base\Config;
+use Ran\StarterPlugin\Base\ConfigInterface;
+use Ran\StarterPlugin\Base\Deactivate;
+use Ran\StarterPlugin\Base\SettingsApi;
 use Ran\StarterPlugin\Features\CustomTaxonomyController;
+use Ran\StarterPlugin\Features\PluginAdditionalLinks;
 use Ran\StarterPlugin\Features\TestimonialController;
 use WP_Mock;
 /** Protect the actual producer and callback boundaries. */
@@ -327,5 +329,87 @@ class StarterContractsTest extends WP_Mock\Tools\TestCase {
 			self::assertSame( '', ob_get_clean() );
 		}
 		self::assertTrue( ( new AdminCallbacks( $config ) )->admin_dashboard() );
+	}
+	/**
+	 * Standalone Config hydrates header metadata, derives the option key, and exposes singleton access.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_config_hydrates_plugin_metadata_and_singleton(): void {
+		Config::reset();
+		$plugin_file = dirname( __DIR__, 2 ) . '/ran-starter-plugin.php';
+		WP_Mock::userFunction( 'get_plugin_data' )
+			->once()
+			->with( $plugin_file, false, false )
+			->andReturn(
+				array(
+					'Name'       => 'RAN Starter Plugin',
+					'Version'    => '0.1.3',
+					'TextDomain' => 'ran-starter-plugin',
+				)
+			);
+		WP_Mock::userFunction( 'plugin_dir_path' )->once()->with( $plugin_file )->andReturn( dirname( __DIR__, 2 ) );
+		WP_Mock::userFunction( 'plugin_dir_url' )->once()->with( $plugin_file )->andReturn( 'https://example.com/wp-content/plugins/ran-starter-plugin' );
+		WP_Mock::userFunction( 'plugin_basename' )->once()->with( $plugin_file )->andReturn( 'ran-starter-plugin/ran-starter-plugin.php' );
+		WP_Mock::userFunction( 'sanitize_key' )->once()->with( 'ran-starter-plugin' )->andReturn( 'ran-starter-plugin' );
+		WP_Mock::userFunction( 'trailingslashit' )->andReturnUsing( static fn ( string $value ): string => rtrim( $value, '/' ) . '/' );
+
+		$config = Config::init( $plugin_file );
+		self::assertSame( $config, Config::get_instance() );
+		self::assertSame( 'ran-starter-plugin', $config->get_options_key() );
+
+		$data = $config->get_plugin_config();
+		self::assertSame( 'RAN Starter Plugin', $data['Name'] );
+		self::assertSame( '0.1.3', $data['Version'] );
+		self::assertSame( 'ran-starter-plugin', $data['TextDomain'] );
+		self::assertSame( 'ran-starter-plugin', $data['Slug'] );
+		self::assertSame( 'ran-starter-plugin', $data['PluginOption'] );
+		self::assertSame( 'ran-starter-plugin/ran-starter-plugin.php', $data['Basename'] );
+		self::assertSame( dirname( __DIR__, 2 ) . '/', $data['PATH'] );
+		self::assertSame( 'https://example.com/wp-content/plugins/ran-starter-plugin/', $data['URL'] );
+
+		WP_Mock::userFunction( 'flush_rewrite_rules' )->once();
+		Deactivate::deactivate();
+		Config::reset();
+	}
+	/**
+	 * Plugin row links register and escape URLs and labels with the plugin text domain.
+	 */
+	public function test_plugin_additional_links_register_and_escape_links(): void {
+		$config = $this->createMock( ConfigInterface::class );
+		$config->method( 'get_config' )->willReturn(
+			array(
+				'Basename'   => 'ran-starter-plugin/ran-starter-plugin.php',
+				'TextDomain' => 'ran-starter-plugin',
+			)
+		);
+
+		$links = new PluginAdditionalLinks( $config );
+		WP_Mock::expectFilterAdded( 'plugin_action_links_ran-starter-plugin/ran-starter-plugin.php', array( $links, 'plugin_action_links_callback' ) );
+		WP_Mock::expectFilterAdded( 'plugin_row_meta', array( $links, 'plugin_meta_links_callback' ), 10, 2 );
+		self::assertSame( $links, $links->init() );
+
+		WP_Mock::userFunction( 'admin_url' )
+			->once()
+			->with( 'admin.php?page=ran-starter-plugin' )
+			->andReturn( 'https://example.com/wp-admin/admin.php?page=ran-starter-plugin' );
+		WP_Mock::userFunction( 'esc_url' )->andReturnUsing( static fn ( string $url ): string => $url );
+		WP_Mock::userFunction( 'esc_html__' )->andReturnUsing( static fn ( string $text ): string => $text );
+
+		$action_links = $links->plugin_action_links_callback( array() );
+		self::assertSame(
+			array( '<a href="https://example.com/wp-admin/admin.php?page=ran-starter-plugin">Settings</a>' ),
+			$action_links
+		);
+
+		self::assertSame(
+			array( 'existing' ),
+			$links->plugin_meta_links_callback( array( 'existing' ), 'other-plugin/other.php' )
+		);
+		self::assertSame(
+			array( 'existing', '<a href="https://github.com/RocketsAreNostalgic/ran-starter-plugin">Repository</a>' ),
+			$links->plugin_meta_links_callback( array( 'existing' ), 'ran-starter-plugin/ran-starter-plugin.php' )
+		);
 	}
 }

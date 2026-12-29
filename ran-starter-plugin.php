@@ -23,34 +23,40 @@ declare(strict_types = 1);
 namespace Ran\StarterPlugin;
 
 // Silence is golden.
-defined( 'ABSPATH' ) || die( '' );
+defined( 'ABSPATH' ) || exit;
 
-// A deployable archive must include Composer dependencies. A source checkout
-// must run `composer install` before it can be activated safely.
-if ( ! file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
-	add_action(
-		'admin_notices',
-		static function (): void {
-			printf(
-				'<div class="notice notice-error"><p>%s</p></div>',
-				esc_html__( 'RAN Starter Plugin needs its Composer dependencies. Run composer install before activating this source checkout.', 'ran-starter-plugin' )
-			);
-		}
-	);
-
-	return;
-}
-
-require_once __DIR__ . '/vendor/autoload.php';
-
-// Load the plugin's PSR-3 contract before later plugins can register an
-// incompatible legacy copy of the same global interface.
-interface_exists( \Psr\Log\LoggerInterface::class );
-
-use Ran\StarterPlugin\Base\Config;
 use Ran\StarterPlugin\Base\Activate;
 use Ran\StarterPlugin\Base\Bootstrap;
+use Ran\StarterPlugin\Base\Config;
 use Ran\StarterPlugin\Base\Deactivate;
+
+/**
+ * Load Composer's autoloader when present; otherwise register a lightweight
+ * PSR-4 autoloader for the plugin's own classes so both release archives and
+ * raw branch checkouts activate cleanly without a bundled vendor/ directory.
+ */
+function register_autoloader(): void {
+	if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
+		require_once __DIR__ . '/vendor/autoload.php';
+		return;
+	}
+
+	spl_autoload_register(
+		static function ( string $class_name ): void {
+			$prefix = __NAMESPACE__ . '\\';
+			if ( ! str_starts_with( $class_name, $prefix ) ) {
+				return;
+			}
+
+			$relative_class = substr( $class_name, strlen( $prefix ) );
+			$file           = __DIR__ . '/inc/' . str_replace( '\\', '/', $relative_class ) . '.php';
+			if ( is_file( $file ) ) {
+				require_once $file;
+			}
+		}
+	);
+}
+register_autoloader();
 
 /**
  * Bootstrap our plugin after WordPress has loaded pluggable functions.
@@ -62,7 +68,7 @@ use Ran\StarterPlugin\Base\Deactivate;
  */
 add_action(
 	'plugins_loaded',
-	function (): void {
+	static function (): void {
 		Config::init( __FILE__ );
 		$bootstrap = new Bootstrap( Config::get_instance() );
 		$bootstrap->init();
@@ -71,7 +77,7 @@ add_action(
 );
 
 /**
- * Plugin Activation hook
+ * Plugin Activation hook.
  *
  * @since 0.0.1
  */
@@ -81,11 +87,11 @@ function activate_plugin(): void {
 register_activation_hook( __FILE__, __NAMESPACE__ . '\activate_plugin' );
 
 /**
- * Plugin Deactivation hook
+ * Plugin Deactivation hook.
  *
  * @since 0.0.1
  */
 function deactivate_plugin(): void {
-	Deactivate::deactivate( Config::init( __FILE__ ) );
+	Deactivate::deactivate();
 }
 register_deactivation_hook( __FILE__, __NAMESPACE__ . '\deactivate_plugin' );

@@ -9,13 +9,10 @@ declare(strict_types = 1);
 
 namespace Ran\StarterPlugin\Base;
 
-use Ran\PluginLib\BootstrapInterface;
-use Ran\PluginLib\Config\ConfigInterface;
-
 /**
  * Plugin bootstrap class registers our plugin with WordPress and sets up our features.
  */
-class Bootstrap implements BootstrapInterface {
+class Bootstrap {
 
 	/**
 	 * The Config class object.
@@ -161,7 +158,7 @@ class Bootstrap implements BootstrapInterface {
 	 * @param string $asset Relative asset path.
 	 */
 	private function asset_url( string $asset ): string {
-		return trailingslashit( (string) $this->plugin_data['URL'] ) . ltrim( $asset, '/' );
+		return trailingslashit( (string) ( $this->plugin_data['URL'] ?? '' ) ) . ltrim( $asset, '/' );
 	}
 
 	/**
@@ -170,7 +167,7 @@ class Bootstrap implements BootstrapInterface {
 	 * @param string $asset Relative asset path.
 	 */
 	private function asset_version( string $asset ): string|false {
-		$path = trailingslashit( (string) $this->plugin_data['PATH'] ) . ltrim( $asset, '/' );
+		$path = trailingslashit( (string) ( $this->plugin_data['PATH'] ?? '' ) ) . ltrim( $asset, '/' );
 		if ( ! file_exists( $path ) ) {
 			return false;
 		}

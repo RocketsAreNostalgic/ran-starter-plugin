@@ -1,7 +1,7 @@
-# Runtime files for the private starter's distributable archive.
-# A derived public plugin must review this list for its own runtime contract.
-# The builder installs production Composer dependencies into a temporary stage;
-# do not add vendor/ here.
+# Runtime files for the starter's distributable archive.
+# A derived plugin must review this list for its own runtime contract.
+# The starter has no runtime Composer dependencies; add composer.json and
+# composer.lock back only if a derived plugin bundles production vendor/.
 LICENSE
 index.php
 ran-starter-plugin.php
@@ -9,5 +9,3 @@ uninstall.php
 inc/
 templates/
 assets/dist/
-composer.json
-composer.lock

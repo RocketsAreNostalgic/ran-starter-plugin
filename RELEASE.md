@@ -17,7 +17,7 @@ update workflows.
    from `release-contents.txt` via `scripts/build-release.php` (single top-level
    `ran-starter-plugin/` directory, validated `Plugin Name:` and `Version:`
    headers matching `package.json` and `.release-please-manifest.json`,
-   production `vendor/`, committed `assets/dist/`, normalized timestamps, and no
+   committed `assets/dist/`, normalized timestamps, and no `vendor/`,
    `node_modules/`, `tests/`, `scripts/`, `.git/`, `.github/`, `composer.json`,
    or `composer.lock`), writes `ran-starter-plugin-<version>.zip.sha256` and
    `ran-profile-b-promotion.json`, and uploads one run/attempt-bound artifact

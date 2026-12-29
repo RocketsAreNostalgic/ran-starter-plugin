@@ -83,11 +83,13 @@ skips custom-property values. Source selection and generated-asset parity remain
 required, and the local class-name exception permits WordPress-generated admin
 body classes.
 
-Composer resolves the RAN plugin library and coding-standard package from
-their declared GitHub VCS sources; `composer.lock` is tracked to make those
-resolutions reproducible. A deployable archive must include `vendor/`; a source
-checkout needs `composer install`. Do not delete the lockfile or replace
-`composer install` with `composer update` in setup scripts.
+Composer resolves the shared coding-standard development package from its
+declared public GitHub VCS source; `composer.lock` is tracked to make local and
+CI checks reproducible. The starter itself has zero runtime Composer
+dependencies and includes a lightweight PSR-4 autoloader fallback in
+`ran-starter-plugin.php`, so both GitHub Release `.zip` archives and raw branch
+checkouts activate cleanly without a `vendor/` directory. Do not delete the
+lockfile or replace `composer install` with `composer update` in setup scripts.
 
 ### Assets
 
@@ -202,13 +204,12 @@ pnpm release:archive -- --output=/tmp/ran-starter-plugin.zip
 ```
 
 The archive builder copies only the explicit runtime allowlist in
-`release-contents.txt`, installs production Composer dependencies in a
-temporary staging directory, normalizes archive metadata, removes
-`composer.json` and `composer.lock`, and validates the resulting ZIP (single
-`ran-starter-plugin/` root, matching `Plugin Name:` and `Version:` header, and
-no `node_modules/` or development files). A derived plugin must review that
-allowlist and validation contract along with its renamed identity before
-relying on it for a release.
+`release-contents.txt`, normalizes archive metadata (including directory
+timestamps for byte-identical builds), and validates the resulting ZIP (single
+`ran-starter-plugin/` root, matching `Plugin Name:` and `Version:` headers, and
+no `vendor/`, `node_modules/`, `composer.json`, `composer.lock`, or development
+files). A derived plugin must review that allowlist and validation contract
+along with its renamed identity before relying on it for a release.
 
 Do not manually edit a generated release version or tag. Correct the Release
 Please configuration instead, then let the next release PR make the change.
