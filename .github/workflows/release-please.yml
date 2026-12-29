@@ -15,7 +15,8 @@ jobs:
             issues: write
             pull-requests: write
             actions: write
-        uses: RocketsAreNostalgic/.github/.github/workflows/release-profile-a.yml@289352e08cdf10b15d07c4e1c890f385afc3d3f5
+        uses: RocketsAreNostalgic/.github/.github/workflows/release-profile-b.yml@593768db30a0101e940e85b9a084b2c773322785
         with:
             expected-workflow-path: .github/workflows/quality.yml
             release-pr-head: release-please--branches--main--components--ran-starter-plugin
+            artifact-prefix: ran-starter-plugin-runtime

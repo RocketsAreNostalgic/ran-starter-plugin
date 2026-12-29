@@ -8,7 +8,7 @@ on:
     workflow_dispatch:
 
 concurrency:
-    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -25,8 +25,155 @@ jobs:
             php-version: ${{ matrix.php }}
             pnpm-version: '11.13.1'
 
+    runtime-archive:
+        name: Runtime archive
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        outputs:
+            artifact-name: ${{ steps.archive.outputs.artifact-name }}
+            archive-sha256: ${{ steps.archive.outputs.archive-sha256 }}
+            source-commit: ${{ steps.archive.outputs.source-commit }}
+            version: ${{ steps.archive.outputs.version }}
+        steps:
+            - name: Check out exact source revision
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with:
+                  persist-credentials: false
+                  ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+            - name: Verify exact source revision and locked manifests
+              env:
+                  RAN_EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+                  RAN_PNPM_VERSION: '11.13.1'
+              run: |
+                  set -euo pipefail
+                  [[ "$RAN_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+                  test "$(git rev-parse HEAD)" = "$RAN_EXPECTED_SHA"
+                  test -f composer.json
+                  test -f composer.lock
+                  test -f package.json
+                  test -f pnpm-lock.yaml
+                  declared_pnpm="$(jq -er '.packageManager | select(startswith("pnpm@")) | ltrimstr("pnpm@") | split("+")[0]' package.json)"
+                  test "$declared_pnpm" = "$RAN_PNPM_VERSION"
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+              with:
+                  version: 11.13.1
+
+            - name: Set up Node.js
+              uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+              with:
+                  node-version-file: package.json
+                  cache: pnpm
+
+            - name: Set up PHP
+              uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+              with:
+                  php-version: '8.4'
+                  extensions: zip
+                  tools: composer:v2
+                  coverage: none
+
+            - name: Verify native PHP version
+              env:
+                  EXPECTED_PHP: '8.4'
+              run: |
+                  php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === getenv("EXPECTED_PHP") ? 0 : 1);'
+
+            - name: Verify exact pnpm toolchain
+              run: test "$(pnpm --version)" = '11.13.1'
+
+            - name: Validate Composer configuration
+              run: composer validate --strict --no-check-publish --no-check-all
+
+            - name: Install locked dependencies
+              run: |
+                  composer install --no-interaction --prefer-dist --no-progress
+                  composer check-platform-reqs
+                  pnpm install --frozen-lockfile
+
+            - name: Verify release workflow contract
+              run: bash tests/release-workflow-contract.sh
+
+            - name: Verify deterministic archive contract
+              run: pnpm release:archive:check
+
+            - name: Build verified runtime archive and Profile B promotion manifest
+              id: archive
+              env:
+                  RAN_EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+              run: |
+                  set -euo pipefail
+                  source_commit="$(git rev-parse HEAD)"
+                  [[ "$source_commit" =~ ^[0-9a-f]{40}$ ]]
+                  test "$source_commit" = "$RAN_EXPECTED_SHA"
+
+                  version="$(jq -er '.version' package.json)"
+                  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+
+                  mkdir -p build
+                  archive="build/ran-starter-plugin-${version}.zip"
+                  checksum="${archive}.sha256"
+                  pnpm release:archive -- --output="$GITHUB_WORKSPACE/$archive"
+                  unzip -tqq "$archive"
+
+                  archive_sha256="$(sha256sum "$archive" | awk '{print $1}')"
+                  printf '%s  %s\n' "$archive_sha256" "$(basename "$archive")" > "$checksum"
+                  (
+                      cd build
+                      sha256sum --check --strict "$(basename "$checksum")"
+                  )
+                  checksum_sha256="$(sha256sum "$checksum" | awk '{print $1}')"
+
+                  jq -n \
+                      --arg repository "$GITHUB_REPOSITORY" \
+                      --arg quality_commit "$source_commit" \
+                      --arg source_commit "$source_commit" \
+                      --arg tag "v${version}" \
+                      --arg archive_name "$(basename "$archive")" \
+                      --arg archive_sha256 "$archive_sha256" \
+                      --arg checksum_name "$(basename "$checksum")" \
+                      --arg checksum_sha256 "$checksum_sha256" \
+                      '{schema:"ran-profile-b-promotion",schema_version:1,repository:$repository,quality_commit:$quality_commit,source_commit:$source_commit,tag:$tag,assets:[{name:$archive_name,sha256:$archive_sha256},{name:$checksum_name,sha256:$checksum_sha256}]}' \
+                      > build/ran-profile-b-promotion.json
+
+                  jq -e \
+                      --arg repository "$GITHUB_REPOSITORY" \
+                      --arg sha "$source_commit" \
+                      --arg tag "v${version}" \
+                      '.schema == "ran-profile-b-promotion"
+                        and .schema_version == 1
+                        and .repository == $repository
+                        and .quality_commit == $sha
+                        and .source_commit == $sha
+                        and .tag == $tag
+                        and (.assets | length == 2)
+                        and all(.assets[]; (.name | test("^[A-Za-z0-9][A-Za-z0-9._-]*$")) and (.sha256 | test("^[0-9a-f]{64}$")))' \
+                      build/ran-profile-b-promotion.json >/dev/null
+
+                  {
+                      printf 'artifact-name=ran-starter-plugin-runtime-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+                      printf 'archive-sha256=%s\n' "$archive_sha256"
+                      printf 'source-commit=%s\n' "$source_commit"
+                      printf 'version=%s\n' "$version"
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: Upload verified runtime artifact
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: ${{ steps.archive.outputs.artifact-name }}
+                  path: |
+                      build/ran-starter-plugin-${{ steps.archive.outputs.version }}.zip
+                      build/ran-starter-plugin-${{ steps.archive.outputs.version }}.zip.sha256
+                      build/ran-profile-b-promotion.json
+                  if-no-files-found: error
+                  retention-days: 30
+
     project:
         name: Project-specific quality / PHP ${{ matrix.php }}
+        needs:
+            - runtime-archive
         strategy:
             fail-fast: false
             matrix:
@@ -51,33 +198,15 @@ jobs:
               uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   persist-credentials: false
-                  ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+                  ref: ${{ needs.runtime-archive.outputs.source-commit }}
 
-            - name: Verify exact source revision and locked manifests
+            - name: Verify exact source revision
               env:
-                  RAN_EXPECTED_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-                  RAN_PNPM_VERSION: '11.13.1'
+                  RAN_EXPECTED_SHA: ${{ needs.runtime-archive.outputs.source-commit }}
               run: |
                   set -euo pipefail
-                  test -n "$RAN_EXPECTED_SHA"
+                  [[ "$RAN_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
                   test "$(git rev-parse HEAD)" = "$RAN_EXPECTED_SHA"
-                  test -f composer.json
-                  test -f composer.lock
-                  test -f package.json
-                  test -f pnpm-lock.yaml
-                  declared_pnpm="$(jq -er '.packageManager | select(startswith("pnpm@")) | ltrimstr("pnpm@") | split("+")[0]' package.json)"
-                  test "$declared_pnpm" = "$RAN_PNPM_VERSION"
-
-            - name: Set up pnpm
-              uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-              with:
-                  version: 11.13.1
-
-            - name: Set up Node.js
-              uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-              with:
-                  node-version-file: package.json
-                  cache: pnpm
 
             - name: Set up PHP and WP-CLI
               uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -93,26 +222,59 @@ jobs:
               run: |
                   php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === getenv("EXPECTED_PHP") ? 0 : 1);'
 
-            - name: Verify exact pnpm toolchain
-              run: test "$(pnpm --version)" = '11.13.1'
-
             - name: Validate Composer configuration
               run: composer validate --strict --no-check-publish --no-check-all
 
-            - name: Install locked dependencies
+            - name: Verify locked PHP platform requirements
               run: |
                   composer install --no-interaction --prefer-dist --no-progress
                   composer check-platform-reqs
-                  pnpm install --frozen-lockfile
 
-            - name: Verify release workflow contract
-              run: bash tests/release-workflow-contract.sh
+            - name: Download exact verified runtime artifact
+              uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+              with:
+                  name: ${{ needs.runtime-archive.outputs.artifact-name }}
+                  path: build/promotion
 
-            - name: Verify deterministic archive contract
-              run: pnpm release:archive:check
+            - name: Verify downloaded runtime artifact identity
+              env:
+                  RAN_ARCHIVE_SHA256: ${{ needs.runtime-archive.outputs.archive-sha256 }}
+                  RAN_SOURCE_COMMIT: ${{ needs.runtime-archive.outputs.source-commit }}
+                  RAN_VERSION: ${{ needs.runtime-archive.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  archive="ran-starter-plugin-${RAN_VERSION}.zip"
+                  checksum="${archive}.sha256"
+                  manifest="build/promotion/ran-profile-b-promotion.json"
 
-            - name: Build installable archive
-              run: pnpm release:archive -- --output="$GITHUB_WORKSPACE/build/ran-starter-plugin.zip"
+                  jq -e \
+                      --arg repository "$GITHUB_REPOSITORY" \
+                      --arg sha "$RAN_SOURCE_COMMIT" \
+                      --arg tag "v${RAN_VERSION}" \
+                      --arg archive "$archive" \
+                      --arg archive_sha256 "$RAN_ARCHIVE_SHA256" \
+                      --arg checksum "$checksum" \
+                      '.schema == "ran-profile-b-promotion"
+                        and .schema_version == 1
+                        and .repository == $repository
+                        and .quality_commit == $sha
+                        and .source_commit == $sha
+                        and .tag == $tag
+                        and (.assets | length == 2)
+                        and (.assets[0].name == $archive and .assets[0].sha256 == $archive_sha256)
+                        and (.assets[1].name == $checksum)' \
+                      "$manifest" >/dev/null
+
+                  while IFS=$'\t' read -r name sha256; do
+                      test -f "build/promotion/$name"
+                      test "$(sha256sum "build/promotion/$name" | awk '{print $1}')" = "$sha256"
+                  done < <(jq -r '.assets[] | [.name, .sha256] | @tsv' "$manifest")
+
+                  (
+                      cd build/promotion
+                      sha256sum --check --strict "$checksum"
+                  )
+                  unzip -tqq "build/promotion/$archive"
 
             - name: Install WordPress floor
               run: |
@@ -122,27 +284,31 @@ jobs:
                   wp config create --path=build/wordpress --dbname=wordpress_test --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306
                   wp core install --path=build/wordpress --url=http://localhost --title='RAN Starter Plugin CI' --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
 
-            - name: Install and activate exact archive
+            - name: Install and activate exact promoted archive
+              env:
+                  RAN_VERSION: ${{ needs.runtime-archive.outputs.version }}
               run: |
                   set -euo pipefail
-                  wp plugin install "$GITHUB_WORKSPACE/build/ran-starter-plugin.zip" --path=build/wordpress --activate
+                  wp plugin install "$GITHUB_WORKSPACE/build/promotion/ran-starter-plugin-${RAN_VERSION}.zip" --path=build/wordpress --activate
                   wp plugin is-active ran-starter-plugin --path=build/wordpress
-                  test "$(wp plugin get ran-starter-plugin --field=version --path=build/wordpress)" = "$(jq -er '.version' package.json)"
+                  test "$(wp plugin get ran-starter-plugin --field=version --path=build/wordpress)" = "$RAN_VERSION"
 
     quality:
         name: quality
         if: ${{ always() }}
         needs:
             - baseline
+            - runtime-archive
             - project
         runs-on: ubuntu-latest
         steps:
             - name: Require all quality lanes
               env:
                   BASELINE_RESULT: ${{ needs.baseline.result }}
+                  ARCHIVE_RESULT: ${{ needs.runtime-archive.result }}
                   PROJECT_RESULT: ${{ needs.project.result }}
               run: |
-                  printf 'baseline=%s\nproject=%s\n' "$BASELINE_RESULT" "$PROJECT_RESULT"
-                  if [ "$BASELINE_RESULT" != success ] || [ "$PROJECT_RESULT" != success ]; then
+                  printf 'baseline=%s\nruntime-archive=%s\nproject=%s\n' "$BASELINE_RESULT" "$ARCHIVE_RESULT" "$PROJECT_RESULT"
+                  if [ "$BASELINE_RESULT" != success ] || [ "$ARCHIVE_RESULT" != success ] || [ "$PROJECT_RESULT" != success ]; then
                       exit 1
                   fi

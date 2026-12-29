@@ -1,13 +1,44 @@
 # Release and WordPress.org publication checklist
 
-GitHub is the development source for a plugin created from this starter.
-Release Please turns Conventional Commits into a versioned GitHub release; it
-does not build a submission ZIP, submit a plugin for review, publish to
-WordPress.org, or deploy a site.
+GitHub is the development source for this starter and for plugins created from
+it. `ran-starter-plugin` uses the organization-owned **Profile B** Release
+Please workflow (`RocketsAreNostalgic/.github/.github/workflows/release-profile-b.yml`),
+so every published GitHub Release attaches the exact deterministic, verified
+runtime archive (`ran-starter-plugin-<version>.zip`) and its checksum
+(`ran-starter-plugin-<version>.zip.sha256`) built and install-tested during
+`Quality`. That makes every Profile B release a repeatable public test
+fixture for RAN Booster's **Releases** (as well as **Branch**) install and
+update workflows.
 
-This starter remains private by default. Use this checklist only after a
-derived plugin has a deliberate public-product decision and an owner for
-support, security, and releases.
+## Starter Profile B release-asset contract
+
+1. `Quality` (`runtime-archive` on PHP 8.4) verifies `tests/release-workflow-contract.sh`,
+   runs `pnpm release:archive:check`, builds `ran-starter-plugin-<version>.zip`
+   from `release-contents.txt` via `scripts/build-release.php` (single top-level
+   `ran-starter-plugin/` directory, validated `Plugin Name:` and `Version:`
+   headers matching `package.json` and `.release-please-manifest.json`,
+   production `vendor/`, committed `assets/dist/`, normalized timestamps, and no
+   `node_modules/`, `tests/`, `scripts/`, `.git/`, `.github/`, `composer.json`,
+   or `composer.lock`), writes `ran-starter-plugin-<version>.zip.sha256` and
+   `ran-profile-b-promotion.json`, and uploads one run/attempt-bound artifact
+   (`ran-starter-plugin-runtime-<run-id>-<attempt>`).
+2. Both `project` lanes (PHP 8.4 and PHP 8.5) download that exact artifact,
+   re-verify `ran-profile-b-promotion.json` and the `.sha256` digest, and
+   install and activate that exact ZIP on WordPress 7.0 before terminal
+   `quality` succeeds.
+3. After a successful `push`-triggered `main` `Quality` run, the thin
+   `.github/workflows/release-please.yml` caller invokes pinned Profile B.
+   Release Please (`draft: true`, `force-tag-creation: true`, root
+   `"always-update": true`) creates or updates the release PR or creates the
+   exact draft release and Git tag, and Profile B promotes the exact tested
+   `.zip` and `.zip.sha256` assets from that `Quality` run, publishes the
+   release as immutable (`immutable == true`), and reads back the tag, release,
+   and asset digests.
+
+Publishing a GitHub Release does **not** submit a plugin to WordPress.org or
+deploy a site. Use the WordPress.org checklist below only after a derived
+plugin has a deliberate public-product decision and an owner for support,
+security, and releases.
 
 ## One-time publication enablement
 

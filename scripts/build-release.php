@@ -158,15 +158,16 @@ function ran_starter_plugin_release_write_archive( string $staging_root, string 
 	}
 	sort( $entries, SORT_STRING );
 	$archive->addEmptyDir( RAN_STARTER_PLUGIN_RELEASE_SLUG );
-	$archive->setMtimeName( RAN_STARTER_PLUGIN_RELEASE_SLUG, RAN_STARTER_PLUGIN_RELEASE_MTIME );
+	$archive->setMtimeName( RAN_STARTER_PLUGIN_RELEASE_SLUG . '/', RAN_STARTER_PLUGIN_RELEASE_MTIME );
 	foreach ( $entries as $entry ) {
 		$name = RAN_STARTER_PLUGIN_RELEASE_SLUG . '/' . str_replace( DIRECTORY_SEPARATOR, '/', substr( $entry, strlen( $staging_root ) + 1 ) );
 		if ( is_dir( $entry ) ) {
 			$archive->addEmptyDir( $name );
+			$archive->setMtimeName( $name . '/', RAN_STARTER_PLUGIN_RELEASE_MTIME );
 		} else {
 			$archive->addFile( $entry, $name );
+			$archive->setMtimeName( $name, RAN_STARTER_PLUGIN_RELEASE_MTIME );
 		}
-		$archive->setMtimeName( $name, RAN_STARTER_PLUGIN_RELEASE_MTIME );
 	}
 	$archive->close();
 }
@@ -190,9 +191,13 @@ function ran_starter_plugin_release_validate_archive( string $archive_path, stri
 		}
 	}
 	$plugin = $archive->getFromName( $root . 'ran-starter-plugin.php' );
-	if ( false === $plugin || ! preg_match( '/^ \\* Version:\\s*' . preg_quote( $version, '/' ) . '\\s*$/m', $plugin ) ) {
+	if (
+		false === $plugin
+		|| ! preg_match( '/^ \\* Plugin Name:\\s*\\S+/m', $plugin )
+		|| ! preg_match( '/^ \\* Version:\\s*' . preg_quote( $version, '/' ) . '\\s*$/m', $plugin )
+	) {
 		$archive->close();
-		ran_starter_plugin_release_fail( 'Archive plugin header version does not match the release version.' );
+		ran_starter_plugin_release_fail( 'Archive plugin header must declare Plugin Name and match the release version.' );
 	}
 	// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- ZipArchive exposes numFiles.
 	for ( $index = 0; $index < $archive->numFiles; $index++ ) {
@@ -201,7 +206,12 @@ function ran_starter_plugin_release_validate_archive( string $archive_path, stri
 			$archive->close();
 			ran_starter_plugin_release_fail( 'Archive entry name could not be read.' );
 		}
-		if ( ! str_starts_with( $name, $root ) || preg_match( '#^' . preg_quote( $root, '#' ) . '(?:node_modules|tests|\\.git|\\.github|scripts)/|^' . preg_quote( $root, '#' ) . 'vendor/bin/#', $name ) ) {
+		if (
+			! str_starts_with( $name, $root )
+			|| str_contains( $name, '../' )
+			|| str_ends_with( $name, '/..' )
+			|| preg_match( '#^' . preg_quote( $root, '#' ) . '(?:node_modules|tests|\\.git|\\.github|scripts)/|^' . preg_quote( $root, '#' ) . 'vendor/bin/|^' . preg_quote( $root, '#' ) . 'composer\\.(?:json|lock)$#', $name )
+		) {
 			$archive->close();
 			ran_starter_plugin_release_fail( 'Archive contains an invalid development path: ' . $name );
 		}

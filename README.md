@@ -153,34 +153,48 @@ two sets.
 
 ## Release Please
 
-`Quality` qualifies both pull-request heads and trusted pushes to `main`. The
-local Release Please workflow is now a thin caller of the organisation-owned
-Profile A release contract in `RocketsAreNostalgic/.github`, pinned to an exact
-approved revision. The shared contract admits only the actual successful
+`Quality` qualifies both pull-request heads and trusted pushes to `main`. Its
+`runtime-archive` job builds and validates the deterministic installable ZIP
+(`ran-starter-plugin-<version>.zip`), checksum
+(`ran-starter-plugin-<version>.zip.sha256`), and `ran-profile-b-promotion.json`,
+and uploads one run/attempt-bound artifact
+(`ran-starter-plugin-runtime-<run-id>-<attempt>`). Both PHP 8.4 and 8.5
+`project` lanes download and verify that exact artifact before installing and
+activating it on WordPress 7.0.
+
+The local Release Please workflow is a thin caller of the organisation-owned
+**Profile B** release contract in `RocketsAreNostalgic/.github`, pinned to an
+exact approved revision. The shared contract admits only the actual successful
 same-repository `Quality` `workflow_run` for a push to `main`, proves the exact
 admitted revision in a read-only job, and grants Release Please write authority
-only after that admission. Immediately before mutation it also requires current
-`main` still to equal the admitted revision and explicitly targets Release
-Please at `main`.
+only after that admission. Immediately before mutation it requires current
+`main` still to equal the admitted revision and targets Release Please at `main`
+with `draft: true`, `force-tag-creation: true`, and root `"always-update": true`.
 
 Release Please remains authoritative for version calculation, changelog,
-release-PR lifecycle, tags and GitHub Releases. Because Release Please mutations
-made with `GITHUB_TOKEN` do not recursively trigger pull-request workflows, the
-shared Profile A contract also binds the configured bot-owned release-PR branch
-to its exact head and dispatches this repository's existing read-only `Quality`
-workflow only when no successful or in-flight qualification already covers that
-head. The repository does not maintain a second release publisher, version
+release-PR lifecycle, tags and draft GitHub Releases. When a release is created
+on `main`, Profile B downloads the exact tested `Quality` artifact from the
+admitted run/attempt, validates every asset SHA-256 against
+`ran-profile-b-promotion.json`, attaches `ran-starter-plugin-<version>.zip` and
+`ran-starter-plugin-<version>.zip.sha256` to the draft release, publishes it as
+immutable, and reads back the tag, release and remote asset digests. Because
+Release Please mutations made with `GITHUB_TOKEN` do not recursively trigger
+pull-request workflows, Profile B also binds the configured bot-owned
+release-PR branch to its exact head and dispatches this repository's read-only
+`Quality` workflow when no successful or in-flight qualification already covers
+that head. The repository does not maintain a second release publisher, version
 engine, lifecycle-label reconciler, historical recovery path, or separate
 post-publication state machine.
 
-Release Please opens or updates a release PR from Conventional Commits. Merging
-that PR creates the version tag and GitHub release; it does not publish to
-WordPress.org or deploy a site.
+Merging a reviewed Release Please PR publishes a versioned GitHub Release with
+the verified installable `.zip` and `.zip.sha256` assets so this repository
+serves both as the canonical WordPress plugin starter and as a repeatable
+public test fixture for RAN Booster's **Releases** and **Branch** workflows; it
+does not publish to WordPress.org or deploy a site.
 
-The release manifest is currently at `0.1.2` and keeps the main plugin header and
-`package.json` version synchronized. Before merging a release PR, verify its
-proposed version, changelog, generated assets, and the distributable archive
-separately:
+The Release Please manifest keeps the main plugin header and `package.json`
+version synchronized. Before merging a release PR, verify its proposed version,
+changelog, generated assets, and the distributable archive separately:
 
 ```sh
 pnpm release:archive:check
@@ -189,36 +203,42 @@ pnpm release:archive -- --output=/tmp/ran-starter-plugin.zip
 
 The archive builder copies only the explicit runtime allowlist in
 `release-contents.txt`, installs production Composer dependencies in a
-temporary staging directory, normalizes archive metadata, and validates the
-resulting ZIP. A derived plugin must review that allowlist and validation
-contract along with its renamed identity before relying on it for a release.
+temporary staging directory, normalizes archive metadata, removes
+`composer.json` and `composer.lock`, and validates the resulting ZIP (single
+`ran-starter-plugin/` root, matching `Plugin Name:` and `Version:` header, and
+no `node_modules/` or development files). A derived plugin must review that
+allowlist and validation contract along with its renamed identity before
+relying on it for a release.
 
 Do not manually edit a generated release version or tag. Correct the Release
 Please configuration instead, then let the next release PR make the change.
 
 ## WordPress.org publication
 
-The starter is private by default and is not submission-ready on its own. A
-derived public plugin needs its own `readme.txt`, translation contract,
+Although this starter publishes verified GitHub Release ZIPs as a public RAN
+fixture, it is not submission-ready for WordPress.org on its own. A derived
+public plugin needs its own `readme.txt`, translation contract,
 clean-install/Plugin Check coverage, directory assets, and SVN handoff. It may
 start from this archive builder, but must make the allowlist and validation
 product-specific. See [PRE-RELEASE-CHECKLIST.md](PRE-RELEASE-CHECKLIST.md) for
-the operator checklist and [RELEASE.md](RELEASE.md) for the full, deliberately
-separate WordPress.org publication path.
+the operator checklist and [RELEASE.md](RELEASE.md) for the Profile B contract
+and the deliberately separate WordPress.org publication path.
 
 ## Scope and support
 
-This is a private RAN development starter. It has no present WordPress.org
-publishing or public support commitment. Individual plugins own their runtime
-behaviour; this repository owns the reusable development and release
-conventions.
+This is a RAN WordPress plugin starter and public RAN Booster fixture. It has
+no WordPress.org publishing or general end-user support commitment. Individual
+plugins own their runtime behaviour; this repository owns the reusable
+development and release conventions.
 
 ## Native PHP qualification
 
 Quality runs the locked PHP checks and project archive/install tests on both
-PHP 8.4 and 8.5. Each project lane verifies its actual PHP interpreter and
-installed dependency platform requirements before installing and activating
-the built archive on WordPress 7.0. The terminal `quality` check requires both
+PHP 8.4 and 8.5. `runtime-archive` builds and verifies one authoritative ZIP on
+the PHP 8.4 floor, and each `project` lane verifies its actual PHP interpreter
+and installed dependency platform requirements before downloading, checksum-verifying,
+installing, and activating that exact archive on WordPress 7.0. The terminal
+`quality` check requires `baseline`, `runtime-archive`, and both `project`
 versions to succeed. The tracked dependency lock remains unchanged; installed
 dependency checks verify the real runtime rather than relying on support
 declarations alone.
